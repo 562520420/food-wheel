@@ -1,0 +1,1353 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>今晚吃什么</title>
+  <style>
+    :root {
+      --bg: #FFF8F0;
+      --text: #3A2E2A;
+      --muted: rgba(58, 46, 42, 0.58);
+      --cream-yellow: #FFE8C2;
+      --apricot: #F6B98D;
+      --coral: #EFA9AE;
+      --sage: #CFE0C8;
+      --cream-white: #FFF4E4;
+      --gold-dark: #7A4A20;
+      --gold-mid: #A66A2A;
+      --gold-light: #D8A65A;
+      --shadow-warm: 0 18px 48px rgba(120, 80, 40, 0.12);
+      --wheel-size: clamp(260px, 80vw, 340px);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif;
+      background: linear-gradient(160deg, #FFF8F0 0%, #FFF4E8 40%, #FFEEDD 100%);
+      min-height: 100vh;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 10%, rgba(255, 232, 194, 0.5), transparent 50%),
+        radial-gradient(ellipse 60% 50% at 80% 20%, rgba(246, 185, 141, 0.3), transparent 50%),
+        radial-gradient(ellipse 70% 50% at 50% 90%, rgba(207, 224, 200, 0.25), transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app {
+      position: relative;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px 28px;
+      z-index: 1;
+    }
+
+    .panel {
+      width: min(480px, 100%);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      background: rgba(255, 252, 246, 0.86);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 28px;
+      box-shadow: var(--shadow-warm), 0 0 0 1px rgba(255, 255, 255, 0.3) inset;
+      padding: 20px 18px 18px;
+    }
+
+    .title {
+      display: grid;
+      gap: 6px;
+      text-align: center;
+      padding: 8px 8px 2px;
+    }
+
+    .title h1 {
+      font-size: 22px;
+      margin: 0;
+      letter-spacing: 0.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .title p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+      font-weight: 400;
+    }
+
+    /* ---- 加载状态 ---- */
+    .loading-area {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 60px 20px;
+    }
+    .loading-area.active { display: flex; }
+
+    .loading-area .loader {
+      width: 36px;
+      height: 36px;
+      border: 3px solid rgba(200, 180, 160, 0.2);
+      border-top-color: var(--gold-light);
+      border-radius: 50%;
+      animation: loaderSpin 0.8s linear infinite;
+    }
+    @keyframes loaderSpin { to { transform: rotate(360deg); } }
+
+    .loading-area p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+      letter-spacing: 0.5px;
+    }
+
+    .loading-error {
+      display: none;
+      text-align: center;
+      padding: 40px 20px;
+    }
+    .loading-error.active { display: block; }
+    .loading-error p { margin: 0 0 14px; font-size: 14px; color: var(--muted); line-height: 1.7; }
+    .loading-error button {
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 24px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #fff;
+      background: linear-gradient(135deg, #E8A060 0%, #D4854A 100%);
+      cursor: pointer;
+    }
+
+    /* ---- 主内容区 ---- */
+    .main-content { display: none; }
+    .main-content.active { display: block; }
+
+    /* ---- 状态选择 ---- */
+    .mood-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      padding: 6px 4px 2px;
+    }
+
+    .mood-chip {
+      border: 1px solid rgba(200, 180, 160, 0.2);
+      background: rgba(255, 255, 255, 0.55);
+      border-radius: 20px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      white-space: nowrap;
+      font-family: inherit;
+      user-select: none;
+    }
+    .mood-chip:hover { background: rgba(255, 255, 255, 0.8); }
+    .mood-chip:active { transform: scale(0.97); }
+    .mood-chip.selected {
+      background: rgba(232, 160, 96, 0.14);
+      color: var(--gold-dark);
+      border-color: rgba(216, 165, 90, 0.35);
+      box-shadow: 0 0 0 1px rgba(216, 165, 90, 0.12);
+      font-weight: 600;
+    }
+
+    /* ---- 开关行 ---- */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 6px 4px 2px;
+      flex-wrap: wrap;
+    }
+    .toggle-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .toggle-group label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+    }
+    .toggle-switch {
+      position: relative;
+      width: 40px;
+      height: 22px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .toggle-switch input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .toggle-track {
+      position: absolute;
+      inset: 0;
+      border-radius: 11px;
+      background: rgba(200, 180, 160, 0.25);
+      transition: background 0.25s ease;
+    }
+    .toggle-track::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+      transition: transform 0.25s ease;
+    }
+    .toggle-switch input:checked + .toggle-track { background: var(--gold-light); }
+    .toggle-switch input:checked + .toggle-track::after { transform: translateX(18px); }
+
+    /* ---- 状态文案 ---- */
+    .status-text {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 6px 4px 2px;
+      min-height: 22px;
+      line-height: 1.5;
+      letter-spacing: 0.2px;
+      transition: opacity 0.25s ease;
+    }
+
+    /* ---- 转盘 ---- */
+    .wheel-area {
+      display: grid;
+      place-items: center;
+      padding: 10px 0 8px;
+    }
+
+    .wheel-stage {
+      --wheel-size: clamp(260px, 80vw, 340px);
+      width: var(--wheel-size);
+      height: var(--wheel-size);
+      position: relative;
+      display: grid;
+      place-items: center;
+    }
+
+    .wheel-clip {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      overflow: hidden;
+      position: relative;
+      background: rgba(255, 255, 255, 0.5);
+      border: 3px solid rgba(255, 255, 255, 0.85);
+      box-shadow:
+        0 0 0 1px rgba(200, 180, 160, 0.15),
+        0 4px 20px rgba(120, 80, 40, 0.08),
+        0 12px 40px rgba(120, 80, 40, 0.1);
+    }
+
+    .rotor {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      will-change: transform;
+    }
+
+    .wheel-disc {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      position: relative;
+    }
+    .wheel-disc::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.35), transparent 50%),
+        radial-gradient(circle at 65% 70%, rgba(120, 80, 40, 0.04), transparent 50%);
+      pointer-events: none;
+    }
+
+    /* ---- 选中扇区高亮 ---- */
+    .highlight {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 2;
+      opacity: 0;
+      will-change: opacity;
+      transition: opacity 0.4s ease;
+    }
+    .highlight.show {
+      opacity: 1;
+    }
+
+    .labels {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .label {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      --a: 0deg;
+      --flip: 0deg;
+      transform: rotate(var(--a)) translateY(calc(-1 * var(--wheel-size) * 0.45)) rotate(var(--flip));
+      translate: -50% -50%;
+      transform-origin: center;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.15px;
+      color: var(--text);
+      text-shadow: 0 1px 4px rgba(255, 255, 255, 0.7);
+      white-space: nowrap;
+      transition: none;
+    }
+    .label.highlighted {
+      color: #8A461F;
+      font-weight: 700;
+      background: rgba(255, 232, 190, 0.96);
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(214, 111, 46, 0.55);
+      box-shadow: 0 4px 14px rgba(214, 111, 46, 0.18);
+    }
+
+    .emojis {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+    }
+    .emoji {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      --a: 0deg;
+      transform: rotate(var(--a)) translateY(calc(-1 * var(--wheel-size) * 0.32)) scale(1);
+      translate: -50% -50%;
+      font-size: clamp(14px, 4vw, 19px);
+      opacity: 0.86;
+      will-change: transform;
+      transition: none;
+    }
+    .emoji.highlighted {
+      transform: rotate(var(--a)) translateY(calc(-1 * var(--wheel-size) * 0.32)) scale(1.12);
+    }
+
+    /* ---- 中心短指针 ---- */
+    .pointer-wrap {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      translate: -50% -50%;
+      width: 0;
+      height: 0;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .pointer {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      translate: -50% 0;
+      width: 3px;
+      height: calc(var(--wheel-size) * 0.36);
+      background: linear-gradient(to top, #C8752F 0%, #D68A4A 70%, #E8B06A 100%);
+      transform-origin: 50% 100%;
+      border-radius: 2px 2px 0 0;
+      box-shadow: 0 0 10px rgba(200, 117, 47, 0.35);
+    }
+    .pointer::before {
+      content: "";
+      position: absolute;
+      top: -5px;
+      left: 50%;
+      translate: -50% 0;
+      width: 0;
+      height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-bottom: 7px solid var(--gold-light);
+      filter: drop-shadow(0 1px 2px rgba(166, 106, 42, 0.25));
+    }
+    .pointer::after {
+      content: "";
+      position: absolute;
+      top: -9px;
+      left: 50%;
+      translate: -50% 0;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #F0D28A 0%, var(--gold-light) 60%, transparent 100%);
+      box-shadow: 0 0 10px rgba(214, 163, 92, 0.55);
+      pointer-events: none;
+    }
+
+    .pivot {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      translate: -50% -50%;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.98), rgba(255, 244, 228, 0.92) 50%, var(--gold-light) 100%);
+      border: 2px solid var(--gold-mid);
+      box-shadow: 0 2px 8px rgba(122, 74, 32, 0.2);
+      z-index: 5;
+    }
+
+    /* ---- 洗牌提示 ---- */
+    .shuffle-hint {
+      display: none;
+      text-align: center;
+      font-size: 13px;
+      color: var(--gold-dark);
+      font-weight: 500;
+      padding: 4px 0 0;
+      letter-spacing: 0.3px;
+      animation: hintPulse 0.8s ease-in-out infinite alternate;
+    }
+    .shuffle-hint.visible { display: block; }
+
+    @keyframes hintPulse {
+      from { opacity: 0.6; }
+      to { opacity: 1; }
+    }
+
+    /* ---- 操作按钮 ---- */
+    .actions {
+      padding: 10px 4px 8px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .primary-btn {
+      width: 100%;
+      border: 0;
+      border-radius: 16px;
+      padding: 16px 18px;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: #FFFFFF;
+      background: linear-gradient(135deg, #E8893E 0%, #D66F2E 100%);
+      box-shadow: 0 10px 24px rgba(214, 111, 46, 0.28);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.25s ease;
+      font-family: inherit;
+    }
+    .primary-btn:active { transform: scale(0.98); box-shadow: 0 6px 16px rgba(214, 111, 46, 0.22); }
+    .primary-btn:disabled { cursor: not-allowed; opacity: 0.45; }
+
+    /* ---- 结果卡 ---- */
+    .result {
+      margin-top: 8px;
+      border: 1px solid rgba(200, 180, 160, 0.2);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.7);
+      padding: 16px 16px 14px;
+      display: block;
+      box-shadow: 0 4px 20px rgba(120, 80, 40, 0.08);
+    }
+
+    .result-main {
+      display: grid;
+      gap: 8px;
+      transition: opacity 0.3s ease;
+    }
+    .result.spinning .result-main { opacity: 0.65; }
+
+    .result-title {
+      font-size: 19px;
+      margin: 0;
+      line-height: 1.3;
+      letter-spacing: 0.3px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .result-reason {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .result-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .result-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: rgba(255, 232, 194, 0.6);
+      font-size: 11px;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .result-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .result-actions .secondary-btn {
+      flex: 1;
+      border: 1px solid rgba(200, 180, 160, 0.25);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.6);
+      color: var(--text);
+      font-weight: 600;
+      padding: 12px 10px;
+      font-size: 14px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.15s ease, background 0.15s ease, opacity 0.25s ease;
+      font-family: inherit;
+    }
+    .result-actions .secondary-btn:active { transform: scale(0.97); background: rgba(255, 255, 255, 0.8); }
+    .result-actions .secondary-btn:disabled { cursor: not-allowed; opacity: 0.45; }
+    .result.spinning .secondary-btn,
+    .result.spinning .pay-entry { opacity: 0.45; pointer-events: none; }
+
+    .pay-entry {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 14px;
+      border: 1px solid rgba(200, 180, 160, 0.25);
+      background: rgba(255, 255, 255, 0.6);
+      color: var(--text);
+      font-weight: 600;
+      padding: 12px 14px;
+      font-size: 14px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.15s ease, background 0.15s ease, opacity 0.25s ease;
+      margin-top: 12px;
+      font-family: inherit;
+    }
+    .pay-entry:active { transform: scale(0.98); background: rgba(255, 255, 255, 0.8); }
+    .pay-entry:disabled { cursor: not-allowed; opacity: 0.45; }
+
+    /* ---- 弹窗 ---- */
+    .modal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 22px 16px;
+      z-index: 10;
+    }
+    .modal.show { display: flex; }
+
+    .modal-mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(120, 80, 40, 0.25);
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-card {
+      position: relative;
+      width: min(380px, 100%);
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      background: rgba(255, 252, 246, 0.95);
+      backdrop-filter: blur(16px);
+      box-shadow: var(--shadow-warm);
+      padding: 20px 18px 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .modal-card h2 { margin: 2px 0 0; font-size: 17px; letter-spacing: 0.3px; font-weight: 700; color: var(--text); }
+    .modal-card p { margin: 0; color: var(--muted); line-height: 1.7; font-size: 14px; }
+
+    .modal-close {
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 14px;
+      width: 100%;
+      font-size: 15px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.95);
+      background: linear-gradient(135deg, #E8A060 0%, #D4854A 100%);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.15s ease;
+      font-family: inherit;
+    }
+    .modal-close:active { transform: scale(0.98); }
+
+    @media (min-width: 520px) {
+      .panel { padding: 24px 22px 22px; }
+      .title h1 { font-size: 24px; }
+      .wheel-stage { --wheel-size: 340px; }
+      .label { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="panel" aria-label="晚餐决策工具">
+      <header class="title">
+        <h1>今晚吃什么</h1>
+        <p>下班了，把选择交给今晚。</p>
+      </header>
+
+      <!-- 加载状态 -->
+      <div class="loading-area" id="loadingArea">
+        <div class="loader"></div>
+        <p>正在准备今晚菜单...</p>
+      </div>
+
+      <!-- 加载失败 -->
+      <div class="loading-error" id="loadingError">
+        <p>美食数据加载失败，请刷新页面或检查网络后重试。</p>
+        <button type="button" id="retryBtn">重新加载</button>
+      </div>
+
+      <!-- 主内容 -->
+      <div class="main-content" id="mainContent">
+        <!-- 状态选择 -->
+        <div class="mood-bar" id="moodBar" aria-label="今晚状态选择">
+          <button class="mood-chip" type="button" data-mood="想轻一点">想轻一点</button>
+          <button class="mood-chip" type="button" data-mood="想吃热的">想吃热的</button>
+          <button class="mood-chip" type="button" data-mood="想省钱">想省钱</button>
+          <button class="mood-chip" type="button" data-mood="不想动">不想动</button>
+        </div>
+
+        <!-- 开关行 -->
+        <div class="toggle-row">
+          <div class="toggle-group">
+            <label for="cookingToggle">可接受自己做饭</label>
+            <label class="toggle-switch">
+              <input type="checkbox" id="cookingToggle" />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 状态文案 -->
+        <div class="status-text" id="statusText">已从 100+ 种晚餐里选出本轮 12 个</div>
+
+        <!-- 转盘 -->
+        <div class="wheel-area">
+          <div class="wheel-stage" role="img" aria-label="食物转盘">
+            <div class="wheel-clip" aria-hidden="true">
+              <div class="rotor" id="rotor">
+                <div class="wheel-disc" id="wheelDisc"></div>
+                <div class="highlight" id="highlight"></div>
+                <div class="labels" id="labels" aria-hidden="true"></div>
+                <div class="emojis" id="emojis" aria-hidden="true"></div>
+              </div>
+            </div>
+            <div class="pointer-wrap" aria-hidden="true">
+              <div class="pointer" id="pointer"></div>
+            </div>
+            <div class="pivot" aria-hidden="true"></div>
+          </div>
+          <div class="shuffle-hint" id="shuffleHint">正在从 100+ 种晚餐里挑今晚候选</div>
+        </div>
+
+        <!-- 按钮 -->
+        <div class="actions">
+          <button class="primary-btn" id="spinBtn" type="button">帮我决定</button>
+          <div class="result" id="resultCard">
+            <div class="result-main">
+              <h2 class="result-title" id="resultTitle">今晚答案马上揭晓</h2>
+              <p class="result-reason" id="resultReason">正在从 100+ 种晚餐里帮你挑。</p>
+              <div class="result-tags" id="resultTags"></div>
+            </div>
+            <div class="result-actions">
+              <button class="secondary-btn" id="rerollBtn" type="button">换一个</button>
+            </div>
+            <button class="pay-entry" id="payEntry" type="button">生成 3 个不踩雷晚餐方案 · ¥1</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 付费弹窗 -->
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true">
+    <div class="modal-mask" id="modalMask" tabindex="-1"></div>
+    <div class="modal-card">
+      <h2 id="modalTitle">提示</h2>
+      <p>AI 智能推荐即将上线，敬请期待！</p>
+      <button class="modal-close" id="modalClose" type="button">知道了</button>
+    </div>
+  </div>
+
+  <script>
+    // ============== 常量 ==============
+    const WHEEL_COUNT = 12;
+    const SLICE_DEG = 360 / WHEEL_COUNT;
+    const COLORS = ["#FFF4E4", "#F7D8BE", "#F2B6AE", "#DCE8D1"];
+    const EASTER_EGG_PROB = 0.03;
+
+    const MOOD_PREFIXES = {
+      '想轻一点': '负担不重、清爽之选，',
+      '想吃热的': '热腾腾的暖心选择，',
+      '想省钱': '省钱又好吃的选择，',
+      '不想动': '动动手指就能送到，'
+    };
+
+    // 动画时长
+    const SHUFFLE_DURATION_MS = 300;
+    const WHEEL_SPIN_DURATION_S = 1.2;
+    const POINTER_SPIN_DURATION_S = 2.6;
+    const POINTER_START_DELAY_MS = 120;
+
+    // ============== 角度工具 ==============
+    function normalizeDeg(deg) {
+      return ((deg % 360) + 360) % 360;
+    }
+
+    function getItemCenterAngle(index) {
+      return index * SLICE_DEG + SLICE_DEG / 2;
+    }
+
+    function getTargetScreenAngle(targetIndex, wheelRotation) {
+      return normalizeDeg(getItemCenterAngle(targetIndex) + wheelRotation);
+    }
+
+    function getPointerFinalRotation(currentPointerRotation, targetScreenAngle) {
+      const currentMod = normalizeDeg(currentPointerRotation);
+      const delta = normalizeDeg(targetScreenAngle - currentMod);
+      const extraSpins = 5 * 360;
+      return currentPointerRotation + extraSpins + delta;
+    }
+
+    // ============== DOM 引用 ==============
+    const loadingArea = document.getElementById('loadingArea');
+    const loadingError = document.getElementById('loadingError');
+    const retryBtn = document.getElementById('retryBtn');
+    const mainContent = document.getElementById('mainContent');
+    const moodBar = document.getElementById('moodBar');
+    const cookingToggle = document.getElementById('cookingToggle');
+    const statusText = document.getElementById('statusText');
+    const rotor = document.getElementById('rotor');
+    const wheelDisc = document.getElementById('wheelDisc');
+    const highlight = document.getElementById('highlight');
+    const labelsEl = document.getElementById('labels');
+    const emojisEl = document.getElementById('emojis');
+    const pointerEl = document.getElementById('pointer');
+    const shuffleHint = document.getElementById('shuffleHint');
+    const spinBtn = document.getElementById('spinBtn');
+    const resultCard = document.getElementById('resultCard');
+    const resultTitle = document.getElementById('resultTitle');
+    const resultReason = document.getElementById('resultReason');
+    const resultTags = document.getElementById('resultTags');
+    const rerollBtn = document.getElementById('rerollBtn');
+    const payEntry = document.getElementById('payEntry');
+    const modal = document.getElementById('modal');
+    const modalMask = document.getElementById('modalMask');
+    const modalClose = document.getElementById('modalClose');
+
+    // ============== 状态 ==============
+    let foodLibrary = [];
+    let currentCandidates = [];
+    let currentWinner = null;
+    let selectedMode = null;
+    let acceptCooking = false;
+    let isSpinning = false;
+    let hasResultEver = false;
+
+    let recentPickedIds = [];
+    const MAX_RECENT = 10;
+    let isModeSupplemented = false;
+    let labelFixTimer = null;
+
+    let wheelRotation = 0;
+    let pointerRotation = 0;
+
+    // ============== 数据加载 ==============
+    async function loadFoodLibrary() {
+      loadingArea.classList.add('active');
+      loadingError.classList.remove('active');
+      mainContent.classList.remove('active');
+      try {
+        const res = await fetch('foodLibrary.json');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        foodLibrary = await res.json();
+        loadingArea.classList.remove('active');
+        mainContent.classList.add('active');
+        initWheel();
+      } catch (err) {
+        console.error('加载 foodLibrary 失败:', err);
+        loadingArea.classList.remove('active');
+        loadingError.classList.add('active');
+      }
+    }
+
+    // ============== 洗牌逻辑 ==============
+
+    function parseMaxBudget(budgetStr) {
+      const cleaned = budgetStr.replace('¥', '').trim();
+      const parts = cleaned.split('-');
+      return parseInt(parts[parts.length - 1].trim(), 10);
+    }
+
+    function calculateScore(item) {
+      let score = 1.0;
+      if (selectedMode === '想轻一点') {
+        if (item.burden === '高') score *= 0.3;
+        else if (item.burden === '中') score *= 0.7;
+      }
+      if (selectedMode === '想吃热的') {
+        if (item.tags && item.tags.includes('想吃热的')) score *= 3;
+      }
+      if (selectedMode === '想省钱') {
+        const maxB = parseMaxBudget(item.budget);
+        if (!isNaN(maxB) && maxB <= 35) score *= 3;
+      }
+      if (selectedMode === '不想动') {
+        if (item.deliveryFriendly) score *= 3;
+      }
+      return score;
+    }
+
+    function weightedRandomPick(scoredArray) {
+      if (scoredArray.length === 0) return null;
+      const total = scoredArray.reduce((s, x) => s + x.score, 0);
+      if (total <= 0) {
+        return scoredArray[Math.floor(Math.random() * scoredArray.length)];
+      }
+      let r = Math.random() * total;
+      for (const entry of scoredArray) {
+        r -= entry.score;
+        if (r <= 0) return entry;
+      }
+      return scoredArray[scoredArray.length - 1];
+    }
+
+    function shuffleCandidates() {
+      let pool = foodLibrary.filter(item => {
+        if (item.id === 'skip_meal') return false;
+        if (item.requiresCooking && !acceptCooking) return false;
+        return true;
+      });
+      if (pool.length < WHEEL_COUNT) {
+        pool = foodLibrary.filter(item => item.id !== 'skip_meal');
+      }
+
+      isModeSupplemented = false;
+
+      // 精准匹配模式
+      if (selectedMode) {
+        const matched = pool.filter(item => item.tags && item.tags.includes(selectedMode));
+        if (matched.length >= WHEEL_COUNT) {
+          pool = matched;
+        } else if (matched.length > 0) {
+          // 匹配项不足 12，补充接近项
+          const matchedIds = new Set(matched.map(m => m.id));
+          const supplement = pool.filter(item => !matchedIds.has(item.id));
+          const target = Math.min(WHEEL_COUNT - matched.length, supplement.length);
+          pool = [...matched, ...supplement.slice(0, target)];
+          isModeSupplemented = true;
+        }
+        // 如果 matched 为 0，保留原 pool（用加权来偏向）
+      }
+
+      let scored = pool.map(item => ({
+        item,
+        score: Math.max(0.01, calculateScore(item))
+      }));
+      const candidates = [];
+      const catCount = {};
+      let available = [...scored];
+      while (candidates.length < WHEEL_COUNT && available.length > 0) {
+        const picked = weightedRandomPick(available);
+        if (!picked) break;
+        const cat = picked.item.category;
+        if ((catCount[cat] || 0) >= 2) {
+          available = available.filter(e => e.item.id !== picked.item.id);
+          continue;
+        }
+        candidates.push(picked.item);
+        catCount[cat] = (catCount[cat] || 0) + 1;
+        available = available.filter(e => e.item.id !== picked.item.id);
+      }
+      if (candidates.length < WHEEL_COUNT) {
+        const usedIds = new Set(candidates.map(c => c.id));
+        const remaining = pool.filter(item => !usedIds.has(item.id));
+        const remainingScored = remaining.map(item => ({
+          item,
+          score: Math.max(0.01, calculateScore(item))
+        }));
+        while (candidates.length < WHEEL_COUNT && remainingScored.length > 0) {
+          const picked = weightedRandomPick(remainingScored);
+          if (!picked) break;
+          candidates.push(picked.item);
+          const idx = remainingScored.findIndex(e => e.item.id === picked.item.id);
+          if (idx !== -1) remainingScored.splice(idx, 1);
+        }
+      }
+      return candidates;
+    }
+
+    function pickTargetItem(candidates, currentItem) {
+      if (Math.random() < EASTER_EGG_PROB) {
+        const skipMeal = foodLibrary.find(i => i.id === 'skip_meal');
+        if (skipMeal) return skipMeal;
+      }
+      let pool = candidates.filter(item => {
+        if (currentItem && item.id === currentItem.id) return false;
+        return !recentPickedIds.includes(item.id);
+      });
+      if (pool.length === 0) {
+        pool = candidates.filter(item => !currentItem || item.id !== currentItem.id);
+      }
+      if (pool.length === 0) {
+        pool = candidates;
+      }
+      const scored = pool.map(item => ({
+        item,
+        score: Math.max(0.01, calculateScore(item))
+      }));
+      const picked = weightedRandomPick(scored);
+      return picked ? picked.item : scored[0].item;
+    }
+
+    function rememberPicked(item) {
+      recentPickedIds.push(item.id);
+      if (recentPickedIds.length > MAX_RECENT) {
+        recentPickedIds.shift();
+      }
+    }
+
+    // ============== 转盘渲染 ==============
+
+    function buildWheelGradient(items) {
+      const sliceDeg = 360 / items.length;
+      const gapDeg = 0.7;
+      const stops = items.map((_, i) => {
+        const start = i * sliceDeg;
+        const end = (i + 1) * sliceDeg;
+        const color = COLORS[i % COLORS.length];
+        return `${color} ${start}deg ${end - gapDeg}deg, rgba(255,255,255,0.92) ${end - gapDeg}deg ${end}deg`;
+      });
+      return `conic-gradient(from -90deg, ${stops.join(', ')})`;
+    }
+
+    function buildHighlightGradient(targetIndex) {
+      const sliceDeg = 360 / WHEEL_COUNT;
+      const gapDeg = 0.7;
+      const start = targetIndex * sliceDeg;
+      const end = (targetIndex + 1) * sliceDeg;
+      return `conic-gradient(from -90deg,
+        transparent 0deg ${start}deg,
+        rgba(255, 215, 140, 0.46) ${start}deg ${end - gapDeg}deg,
+        transparent ${end - gapDeg}deg 360deg)`;
+    }
+
+    function renderLabels(items) {
+      labelsEl.innerHTML = '';
+      const count = items.length;
+      const segment = 360 / count;
+      for (let i = 0; i < count; i++) {
+        const a = i * segment + segment / 2;
+        const el = document.createElement('span');
+        el.className = 'label';
+        el.textContent = items[i].name;
+        el.style.setProperty('--a', `${a}deg`);
+        el.style.setProperty('--flip', '0deg');
+        labelsEl.appendChild(el);
+      }
+    }
+
+    function renderEmojis(items) {
+      emojisEl.innerHTML = '';
+      const count = items.length;
+      const segment = 360 / count;
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement('span');
+        el.className = 'emoji';
+        el.textContent = items[i].icon;
+        el.style.setProperty('--a', `${i * segment + segment / 2}deg`);
+        emojisEl.appendChild(el);
+      }
+    }
+
+    function updateWheel(items) {
+      wheelDisc.style.background = buildWheelGradient(items);
+      renderLabels(items);
+      renderEmojis(items);
+    }
+
+    // ============== 选中高亮 ==============
+
+    function clearHighlight() {
+      highlight.classList.remove('show');
+      highlight.style.background = '';
+      labelsEl.querySelectorAll('.label').forEach(el => el.classList.remove('highlighted'));
+      emojisEl.querySelectorAll('.emoji').forEach(el => el.classList.remove('highlighted'));
+    }
+
+    function highlightSector(index) {
+      clearHighlight();
+      if (index < 0) return;
+      highlight.style.background = buildHighlightGradient(index);
+      highlight.classList.add('show');
+      const labelEls = labelsEl.querySelectorAll('.label');
+      const emojiEls = emojisEl.querySelectorAll('.emoji');
+      if (labelEls[index]) labelEls[index].classList.add('highlighted');
+      if (emojiEls[index]) emojiEls[index].classList.add('highlighted');
+    }
+
+    /** 统一文字朝向，取消动态翻转 */
+    function updateLabelOrientations() {
+      const labelEls = labelsEl.querySelectorAll('.label');
+      labelEls.forEach((el) => {
+        el.style.setProperty('--flip', '0deg');
+      });
+    }
+
+    // ============== 状态文案 ==============
+
+    function updateStatusText() {
+      if (acceptCooking) {
+        statusText.textContent = '已加入自己做饭选项';
+        return;
+      }
+      if (isModeSupplemented && selectedMode) {
+        statusText.textContent = `「${selectedMode}」选项较少，已补充接近选择`;
+        return;
+      }
+      if (selectedMode) {
+        statusText.textContent = `已按「${selectedMode}」从 100+ 种晚餐里筛出本轮 12 个`;
+      } else {
+        statusText.textContent = '已从 100+ 种晚餐里选出本轮 12 个';
+      }
+    }
+
+    function setStatusText(text) {
+      statusText.textContent = text;
+    }
+
+    // ============== 初始化转盘 ==============
+
+    function initWheel() {
+      currentCandidates = shuffleCandidates();
+      updateWheel(currentCandidates);
+      wheelRotation = 0;
+      pointerRotation = 0;
+      rotor.style.transition = 'none';
+      rotor.style.transform = 'rotate(0deg)';
+      pointerEl.style.transition = 'none';
+      pointerEl.style.transform = 'rotate(0deg)';
+      void rotor.offsetWidth;
+      updateLabelOrientations();
+      rerollBtn.disabled = true;
+      updateStatusText();
+    }
+
+    // ============== 按钮控制 ==============
+
+    function disableButtons() {
+      spinBtn.disabled = true;
+      rerollBtn.disabled = true;
+      payEntry.disabled = true;
+    }
+
+    function enableButtons() {
+      spinBtn.disabled = false;
+      rerollBtn.disabled = false;
+      payEntry.disabled = false;
+    }
+
+    function setSpinningState(spinning) {
+      if (spinning) {
+        resultCard.classList.add('spinning');
+        disableButtons();
+      } else {
+        resultCard.classList.remove('spinning');
+        enableButtons();
+      }
+    }
+
+    // ============== 动画：转盘 + 指针同时启动 ==============
+
+    const LABEL_FIX_DELAY = 1000;
+
+    function startSpinAnimation(winner, winnerIndex, spinWheel) {
+      if (winnerIndex < 0) {
+        showResult(winner);
+        isSpinning = false;
+        setSpinningState(false);
+        return;
+      }
+
+      spinBtn.textContent = '正在选择';
+
+      if (spinWheel) {
+        const extraWheelSpin = 360 + Math.random() * 360;
+        wheelRotation += extraWheelSpin;
+
+        // CSS transition 驱动转盘旋转
+        rotor.style.transition = `transform ${WHEEL_SPIN_DURATION_S}s cubic-bezier(0.12, 0.78, 0.23, 1)`;
+        rotor.style.transform = `rotate(${wheelRotation}deg)`;
+
+        // 点击后约 1000ms 提前回正文字，避免转盘停下后才回正
+        if (labelFixTimer) clearTimeout(labelFixTimer);
+        labelFixTimer = setTimeout(() => {
+          updateLabelOrientations();
+          labelFixTimer = null;
+        }, LABEL_FIX_DELAY);
+      }
+
+      // 计算指针最终角度
+      const targetScreenAngle = getTargetScreenAngle(winnerIndex, wheelRotation);
+      const finalPointerRotation = getPointerFinalRotation(pointerRotation, targetScreenAngle);
+      pointerRotation = finalPointerRotation;
+
+      console.log(`[spin] targetItem="${winner.name}" targetIndex=${winnerIndex} wheelRotation=${wheelRotation.toFixed(1)}deg targetScreenAngle=${targetScreenAngle.toFixed(1)}deg pointerRotation=${pointerRotation.toFixed(1)}deg`);
+
+      // 指针动画（延迟启动）
+      setTimeout(() => {
+        pointerEl.style.transition = `transform ${POINTER_SPIN_DURATION_S}s cubic-bezier(0.12, 0.78, 0.23, 1)`;
+        pointerEl.style.transform = `rotate(${pointerRotation}deg)`;
+      }, POINTER_START_DELAY_MS);
+
+      // 监听指针动画结束
+      const onPointerDone = (event) => {
+        if (event && event.propertyName === 'transform') {
+          pointerEl.removeEventListener('transitionend', onPointerDone);
+          finishSpin(winner, winnerIndex);
+        }
+      };
+      pointerEl.addEventListener('transitionend', onPointerDone);
+    }
+
+    function finishSpin(winner, winnerIndex) {
+      showResult(winner);
+      highlightSector(winnerIndex);
+      updateLabelOrientations();
+      isSpinning = false;
+      setSpinningState(false);
+      spinBtn.textContent = '帮我决定';
+    }
+
+    // ============== 主流程 ==============
+
+    /** "帮我决定" */
+    function doFullSpin() {
+      if (isSpinning) return;
+      if (foodLibrary.length === 0) return;
+
+      isSpinning = true;
+      setSpinningState(true);
+      clearHighlight();
+      setStatusText('正在重新洗出今晚候选');
+
+      currentCandidates = shuffleCandidates();
+      const winner = pickTargetItem(currentCandidates);
+      const winnerIndex = currentCandidates.findIndex(c => c.name === winner.name);
+
+      // 洗牌动画：文字闪换
+      const labelEls = labelsEl.querySelectorAll('.label');
+      const allNames = foodLibrary
+        .filter(item => item.id !== 'skip_meal')
+        .map(item => item.name);
+
+      labelEls.forEach(el => { el.style.filter = 'blur(3px)'; });
+
+      const intervalId = setInterval(() => {
+        labelEls.forEach(el => {
+          el.textContent = allNames[Math.floor(Math.random() * allNames.length)];
+        });
+      }, 50);
+
+      shuffleHint.classList.add('visible');
+      rotor.style.transition = 'none';
+      rotor.style.transform = 'rotate(0deg)';
+      wheelRotation = 0;
+      void rotor.offsetWidth;
+
+      setTimeout(() => {
+        clearInterval(intervalId);
+        updateWheel(currentCandidates);
+        updateLabelOrientations();
+        labelEls.forEach(el => { el.style.filter = 'none'; });
+        shuffleHint.classList.remove('visible');
+
+        rememberPicked(winner);
+        startSpinAnimation(winner, winnerIndex, true);
+      }, SHUFFLE_DURATION_MS);
+    }
+
+    /** "换一个"：当前盘内换结果，只转指针不转转盘 */
+    function doReroll() {
+      if (isSpinning) return;
+      if (currentCandidates.length === 0) return;
+      if (!currentWinner) return;
+
+      // 如果 selectedMode 不为 null，筛选符合 mode 的候选
+      let eligiblePool = currentCandidates;
+      if (selectedMode) {
+        const filtered = currentCandidates.filter(c => c.tags && c.tags.includes(selectedMode));
+        if (filtered.length === 0) {
+          setStatusText(`当前这盘没有「${selectedMode}」选项，请点"帮我决定"重新筛一盘。`);
+          return;
+        }
+        eligiblePool = filtered;
+      }
+
+      isSpinning = true;
+      setSpinningState(true);
+      clearHighlight();
+      setStatusText('正在重新选择...');
+
+      const winner = pickTargetItem(eligiblePool, currentWinner);
+      const winnerIndex = currentCandidates.findIndex(c => c.name === winner.name);
+
+      rememberPicked(winner);
+      startSpinAnimation(winner, winnerIndex, false);
+    }
+
+    // ============== 结果展示 ==============
+
+    function getMoodPrefix() {
+      return selectedMode ? (MOOD_PREFIXES[selectedMode] || '') : '';
+    }
+
+    function showResult(item) {
+      currentWinner = item;
+      hasResultEver = true;
+
+      resultTitle.textContent = `今晚吃：${item.icon} ${item.name}`;
+      resultReason.textContent = getMoodPrefix() + item.reason;
+
+      resultTags.style.display = 'flex';
+      resultTags.innerHTML = '';
+      const tags = [
+        `预算：${item.budget}`,
+        `负担：${item.burden}`,
+        `适合：${item.scene}`
+      ];
+      tags.forEach(tag => {
+        const tagEl = document.createElement('span');
+        tagEl.className = 'result-tag';
+        tagEl.textContent = tag;
+        resultTags.appendChild(tagEl);
+      });
+
+      payEntry.disabled = false;
+      updateStatusText();
+    }
+
+    // ============== 事件绑定 ==============
+
+    moodBar.addEventListener('click', (e) => {
+      const chip = e.target.closest('.mood-chip');
+      if (!chip || isSpinning) return;
+      const mood = chip.dataset.mood;
+      if (chip.classList.contains('selected')) {
+        chip.classList.remove('selected');
+        selectedMode = null;
+        if (acceptCooking) {
+          statusText.textContent = '已加入自己做饭选项';
+        } else {
+          statusText.textContent = '已从 100+ 种晚餐里选出本轮 12 个';
+        }
+      } else {
+        moodBar.querySelectorAll('.mood-chip').forEach(c => c.classList.remove('selected'));
+        chip.classList.add('selected');
+        selectedMode = mood;
+        const hasMatch = currentCandidates.some(c => c.tags && c.tags.includes(mood));
+        if (hasMatch) {
+          setStatusText(`已切换到「${mood}」，换一个会在当前盘里选`);
+        } else {
+          setStatusText(`当前这盘没有「${mood}」选项，点"帮我决定"重新筛一盘`);
+        }
+      }
+    });
+
+    cookingToggle.addEventListener('change', () => {
+      acceptCooking = cookingToggle.checked;
+      updateStatusText();
+    });
+
+    spinBtn.addEventListener('click', () => {
+      doFullSpin();
+    });
+
+    rerollBtn.addEventListener('click', () => {
+      doReroll();
+    });
+
+    payEntry.addEventListener('click', () => {
+      if (payEntry.disabled) return;
+      modal.classList.add('show');
+      modal.setAttribute('aria-hidden', 'false');
+      modalClose.focus();
+    });
+
+    modalClose.addEventListener('click', () => {
+      modal.classList.remove('show');
+      modal.setAttribute('aria-hidden', 'true');
+      payEntry.focus();
+    });
+    modalMask.addEventListener('click', () => {
+      modal.classList.remove('show');
+      modal.setAttribute('aria-hidden', 'true');
+      payEntry.focus();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.classList.contains('show')) {
+        modal.classList.remove('show');
+        modal.setAttribute('aria-hidden', 'true');
+        payEntry.focus();
+      }
+    });
+
+    retryBtn.addEventListener('click', loadFoodLibrary);
+
+    // ============== 启动 ==============
+    loadFoodLibrary();
+  </script>
+</body>
+</html>
